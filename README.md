@@ -25,7 +25,7 @@ One Indonesian night-market stall, drawn twice with big, uncluttered shapes: fiv
 ## What is in this repo
 
 - `game/` — the playable game: one self-contained `index.html`, all art drawn in code on canvas, no external files, no network.
-- `screenshots/` — 1 screenshot (1280×960) of the game running in desktop Chrome (`?shot=1` stages the scene deterministically): stall 1 in the shared frame, with 4/12 differences found and marked on both panels.
+- `screenshots/` — 3 screenshots (1280×960) of the game running in desktop Chrome (`?shot=1` stages the scene deterministically): stall 1 in the shared frame, with 4/12 differences found and marked on both panels, plus two more stalls.
 - `main.ts` — the hand-in program: copies `game/` plus `screenshots/` into `/output` and writes `dossier.json` through the vendored make.fun library.
 - `vendor/makefun-game.ts` — library from the kit, kept exactly as handed out.
 
