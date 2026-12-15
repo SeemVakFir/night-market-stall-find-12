@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Night Market Stall: Find 12 Differences</title>
+<style>
+*{box-sizing:border-box;margin:0}body{background:#070b1e;color:#fff;font-family:Verdana,Geneva,sans-serif;overflow:hidden}
+#wrap{width:1280px;height:960px;margin:0 auto;position:relative;background:#070b1e;transform-origin:top center}
+#hud{height:60px;display:flex;align-items:center;gap:10px;padding:8px 22px;background:#101736}
+#title{font-size:24px;font-weight:900;letter-spacing:.5px;color:#ffd60a;white-space:nowrap;line-height:1.05}
+#title span{display:block;color:#fff;font-size:13px;letter-spacing:.2px}
+.pill{background:#1e2a5a;border:0;border-radius:999px;padding:9px 16px;font-size:16px;font-weight:900;white-space:nowrap;color:#fff}
+.pill b{color:#ffd60a;font-size:19px}
+.pill.level{background:#ffd60a;color:#431407}
+.pill.left{background:#e63946;color:#fff;font-size:19px}
+.pill.streak{background:#06d6a0;color:#052e22;font-size:18px}
+.pill.found b{color:#06d6a0;font-size:21px}
+#bar{height:10px;background:#1e2a5a}#bar i{display:block;height:100%;width:0;background:#06d6a0}
+button{background:#ffb703;border:0;border-radius:999px;padding:10px 18px;font-weight:900;font-size:15px;cursor:pointer;color:#431407;white-space:nowrap}
+#stage{display:flex;gap:16px;padding:14px 0 0;justify-content:center}
+#stage canvas{width:578px;height:780px}
+#levels{display:flex;gap:9px;justify-content:center;align-items:center;padding:2px 16px 0}
+#levels button{background:#1e2a5a;color:#dbeafe;font-size:14px;padding:9px 15px}
+#levels button.on{background:#ffd60a;color:#431407}
+#levels #hintBtn{background:#ffb703;color:#431407;font-size:15px}
+.panel{position:relative}
+.tag{position:absolute;top:9px;left:11px;z-index:3;background:#000c;border:2px solid #ffd60a;color:#ffd60a;font-weight:900;font-size:15px;padding:4px 13px;border-radius:999px;letter-spacing:1px}
+canvas{display:block;border:3px solid #ffd60a;border-radius:14px;cursor:crosshair}
+#msg{height:38px;display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:800;color:#cbd5e1;white-space:nowrap}
+#win{position:absolute;inset:70px 0 0;display:none;place-items:center;background:#0508164d;z-index:5}
+#win .card{background:#fff7e6;color:#431407;border:5px solid #ffb703;border-radius:22px;padding:22px 40px;text-align:center;box-shadow:0 20px 60px #000}
+#win h1{font-size:38px}#win p{font-size:19px;font-weight:700;margin:8px 0 14px}
+</style></head><body>
+<div id="wrap">
+ <div id="hud">
+  <div id="title">NIGHT MARKET<span>Spot the 6 PM → 9 PM shifts</span></div>
+  <div class="pill level" id="level">1 · Fruit &amp; Candy</div>
+  <div class="pill left" id="left">12 LEFT</div>
+  <div class="pill found"><b id="found">0/12</b> FOUND</div>
+  <div class="pill streak" id="streak">STREAK ×0</div>
+  <div class="pill">SCORE <b id="score">0</b></div>
+  <div class="pill">TIME <b id="time">02:00</b></div>
+ </div>
+ <div id="bar"><i id="barFill"></i></div>
+ <div id="stage">
+  <div class="panel"><div class="tag">6 PM · ORIGINAL</div><canvas id="a" width="616" height="832"></canvas></div>
+  <div class="panel"><div class="tag">9 PM · TONIGHT</div><canvas id="b" width="616" height="832"></canvas></div>
+ </div>
+ <div id="msg">6 stalls · 72 shifts in all — recoloured, removed, swapped, reshaped or renumbered. Click either picture; wrong clicks cost 5 seconds.</div>
+ <div id="levels"></div>
+ <div id="win"><div class="card"><h1>STALL CLEARED! 🎉</h1><p id="winText"></p><button id="nextBtn">NEXT STALL →</button></div></div>
+</div>
+<script>
+"use strict";
+const W=616,H=832,$=id=>document.getElementById(id),INK="#160b2e";
+// Six stalls, one stall frame: the same indigo night, cream-striped awning, wooden counter
+// and hero layout in every stall, so the set reads as one market at six counters — only the
+// accent colour, sign, jar palette, jar glyph and the vendor's outfit change per stall.
+// Panels are tall (616x832) and every hero object is drawn big: jars 92x148, vendor head
+// r46, moon r38, watermelons r40 — nothing on screen is smaller than a fist.
+const THEMES=[
+ {name:"Fruit & Candy",sky:["#141b52","#2c2a72"],wall:"#3a2358",awn:["#e63946","#fff3d6"],sign:"#7f1d1d",counter:"#6d3b16",glyph:"dot",
+  jars:["#ef476f","#ffd60a","#06d6a0","#4cc9f0","#ff9f1c"],outfit:"#1d3557",apron:"#ffd60a",hat:"#e63946"},
+ {name:"Grill Smoke",sky:["#161a4e","#2e2668"],wall:"#372257",awn:["#f97316","#fff3d6"],sign:"#7c2d12",counter:"#6d3b16",glyph:"stripe",
+  jars:["#f97316","#facc15","#dc2626","#a3e635","#fb923c"],outfit:"#292524",apron:"#f97316",hat:"#facc15"},
+ {name:"Toy Corner",sky:["#141b52","#2a2a70"],wall:"#382458",awn:["#fb7185","#fff3d6"],sign:"#831843",counter:"#6d3b16",glyph:"star",
+  jars:["#fb7185","#fde68a","#5eead4","#93c5fd","#f0abfc"],outfit:"#831843",apron:"#5eead4",hat:"#fb7185"},
+ {name:"Drink Stand",sky:["#121c54","#26306e"],wall:"#33235a",awn:["#38bdf8","#fff3d6"],sign:"#0c4a6e",counter:"#6d3b16",glyph:"wave",
+  jars:["#38bdf8","#a5f3fc","#fda4af","#fde68a","#6ee7b7"],outfit:"#0c4a6e",apron:"#38bdf8",hat:"#f0f9ff"},
+ {name:"Lantern Lane",sky:["#181450","#32226e"],wall:"#3c2160",awn:["#d946ef","#fff3d6"],sign:"#701a75",counter:"#6d3b16",glyph:"heart",
+  jars:["#e879f9","#fbbf24","#f472b6","#a78bfa","#34d399"],outfit:"#581c87",apron:"#fbbf24",hat:"#e879f9"},
+ {name:"Grand Finale",sky:["#10143f","#26205e"],wall:"#2e1c4e",awn:["#f59e0b","#fff3d6"],sign:"#451a03",counter:"#6d3b16",glyph:"diamond",
+  jars:["#f59e0b","#ef4444","#fde68a","#f97316","#facc15"],outfit:"#18181b",apron:"#f59e0b",hat:"#ef4444"}];
+// One composition for every stall: moon top-left, lantern top-right, vendor centre,
+// crate left, bananas right, cat right, price tag centre on the counter front.
+// slots = [priceTag, stool, basket] x-centres on the counter front.
+const LAY={signX:308,jarTop:318,jarXs:[84,192,308,424,532],
+ vendorX:308,crateX:120,bananaX:512,ctrY:692,slots:[308,112,504]};
+const LABELS=["moon","lantern","stall number","pink jar","jar label","middle jar","jar band",
+ "last jar","awning stripe","vendor hat","apron","watermelon","orange","cat","bananas",
+ "price tag","stool","basket"];
+// 18 possible differences, every one a big object; positions follow the level layout.
+function diffPos(id){
+ const L=LAY,moonX=84,lantX=532;
+ const catX=L.vendorX+118,ox=Math.round((L.crateX+L.vendorX)/2);
+ switch(id){
+  case 0:return[moonX,86,48];case 1:return[lantX,90,54];
+  case 2:return[L.signX,92,42];
+  case 3:case 4:case 5:case 6:case 7:return[L.jarXs[id-3],L.jarTop+74,58];
+  case 8:return[5*77+38,182,42];
+  case 9:return[L.vendorX,L.ctrY-196,44];
+  case 10:return[L.vendorX,L.ctrY-62,40];
+  case 11:return[L.crateX+56,L.ctrY-66,46];
+  case 12:return[ox,L.ctrY-62,36];
+  case 13:return[catX+18,L.ctrY-44,50];
+  case 14:return[L.bananaX,L.ctrY-196,58];
+  case 15:return[L.slots[0],L.ctrY+72,46];
+  case 16:return[L.slots[1],L.ctrY+68,44];
+  default:return[L.slots[2],L.ctrY+72,48];
+ }
+}
+let level=1,found=new Set(),hints=3,streak=0,score=0,seconds=120,timer=null,hintAt=-1,wrongAt=null,active=[];
+function rng(seed){let s=seed;return()=>((s=(s*1103515245+12345)&0x7fffffff)/0x7fffffff)}
+function rr(c,x,y,w,h,r){c.beginPath();c.roundRect(x,y,w,h,r)}
+function circ(c,x,y,r,fill){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=fill;c.fill()}
+function outline(c,w){c.strokeStyle=INK;c.lineWidth=w||3;c.stroke()}
+function glyph(c,kind,x,y,col){
+ c.save();c.translate(x,y);c.scale(1.7,1.7);c.translate(-x,-y);
+ c.fillStyle=col;c.strokeStyle=col;
+ if(kind==="dot"){c.lineWidth=4;c.beginPath();c.moveTo(x,y+4);c.lineTo(x,y+15);c.stroke();circ(c,x,y-4,10,col);circ(c,x-3,y-7,3.5,"#fffdf5")}
+ else if(kind==="stripe"){c.lineWidth=5;[-9,0,9].forEach(d=>{c.beginPath();c.moveTo(x-13,y+d);c.lineTo(x+13,y+d);c.stroke()})}
+ else if(kind==="star"){c.beginPath();for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,r=i%2?6:14;
+   c[i?"lineTo":"moveTo"](x+r*Math.cos(a),y+r*Math.sin(a))}c.closePath();c.fill()}
+ else if(kind==="wave"){c.lineWidth=5;c.beginPath();c.moveTo(x-14,y);
+   c.quadraticCurveTo(x-7,y-11,x,y);c.quadraticCurveTo(x+7,y+11,x+14,y);c.stroke()}
+ else if(kind==="heart"){c.beginPath();c.moveTo(x,y+12);
+   c.bezierCurveTo(x-20,y-2,x-11,y-16,x,y-6);c.bezierCurveTo(x+11,y-16,x+20,y-2,x,y+12);c.fill()}
+ else{c.beginPath();c.moveTo(x,y-14);c.lineTo(x+12,y);c.lineTo(x,y+14);c.lineTo(x-12,y);c.closePath();c.fill()}
+ c.restore();
+}
+function motif(c){
+ [[168,44],[448,40],[176,116],[440,112]].forEach(([x,y])=>{
+   c.fillStyle="#ffd60acc";c.beginPath();c.moveTo(x,y-17);c.lineTo(x+5,y-5);c.lineTo(x+17,y);
+   c.lineTo(x+5,y+5);c.lineTo(x,y+17);c.lineTo(x-5,y+5);c.lineTo(x-17,y);c.lineTo(x-5,y-5);c.fill()});
+}
+function jar(c,th,L,i,chg){
+ const x=L.jarXs[i],top=L.jarTop;let col=th.jars[i];
+ if(i===0&&chg(3))col="#2563eb";                       // pink jar turned blue
+ if(i===2&&chg(5))col="#7c3aed";                       // middle jar recolored
+ if(i===4&&chg(7))col="#16a34a";                       // last jar turned green
+ c.fillStyle=col;rr(c,x-46,top,92,148,18);c.fill();outline(c,4);
+ c.fillStyle="#ffffff55";rr(c,x-35,top+12,14,112,7);c.fill();
+ if(!(i===2&&chg(5))){c.fillStyle="#7f1d1d";rr(c,x-37,top-26,74,28,9);c.fill();outline(c,3.5)}
+ c.fillStyle="#fffdf5";rr(c,x-30,top+42,60,64,12);c.fill();outline(c,3);
+ // label glyph (jar 2's glyph swaps) and band (jar 4's band flips colour)
+ glyph(c,i===1&&chg(4)?"heart":th.glyph,x,top+74,INK);
+ if(i===3)c.fillStyle=chg(6)?"#fffdf5":INK,c.fillRect(x-46,top+120,92,14);
+}
+function drawScene(c,right){
+ const th=THEMES[level-1],L=LAY,R=rng(1234+level*77),chg=id=>right&&active.includes(id);
+ const moonX=84,lantX=532,catX=L.vendorX+118;
+ const ox=Math.round((L.crateX+L.vendorX)/2),wave=-1;
+ let g=c.createLinearGradient(0,0,0,H);g.addColorStop(0,th.sky[0]);g.addColorStop(1,th.sky[1]);
+ c.fillStyle=g;c.fillRect(0,0,W,H);
+ for(let i=0;i<22;i++)circ(c,R()*W,R()*140,2.2,"#ffffffbb");
+ // moon, big and alone in its corner
+ circ(c,moonX,86,48,"#fef9c322");circ(c,moonX,86,38,"#fef9c3");outline(c,3.5);
+ if(chg(0))circ(c,moonX+22,74,31,th.sky[0]);           // full moon -> crescent
+ // one big lantern, other corner
+ circ(c,lantX,90,62,"#ff9f1c26");
+ c.fillStyle=chg(1)?"#38bdf8":"#ff6b35";
+ c.beginPath();c.ellipse(lantX,90,35,47,0,0,7);c.fill();outline(c,4);
+ c.strokeStyle="#7f1d1d99";c.lineWidth=3;
+ [-20,0,20].forEach(d=>{c.beginPath();c.ellipse(lantX,90,Math.max(6,Math.abs(d)),47,0,0,7);c.stroke()});
+ c.fillStyle="#7f1d1d";rr(c,lantX-20,36,40,11,4);c.fill();rr(c,lantX-20,133,40,11,4);c.fill();
+ // sign
+ c.fillStyle=th.sign;
+ rr(c,L.signX-160,26,320,88,18);c.fill();c.strokeStyle="#ffd60a";c.lineWidth=5;c.stroke();
+ c.textAlign="center";c.fillStyle="#ffd60a";c.font="900 34px Verdana";
+ c.fillText("NIGHT MARKET",L.signX,66);
+ c.font="900 20px Verdana";c.fillStyle="#fff";
+ c.fillText("STALL "+(chg(2)?21:12)+" · "+th.name.toUpperCase(),L.signX,96);
+ // awning: eight wide flat stripes
+ for(let i=0;i<8;i++){let col=th.awn[i%2];if(i===5&&chg(8))col="#2563eb";
+   c.fillStyle=col;c.fillRect(i*77,150,77,62);
+   c.strokeStyle=INK;c.lineWidth=3;c.strokeRect(i*77,150,77,62)}
+ c.fillStyle=INK;c.fillRect(0,212,W,7);
+ // plain back wall, one soft arch of light — objects carry the picture
+ c.fillStyle=th.wall;c.fillRect(0,219,W,H-219);
+ c.fillStyle="#ffffff10";c.beginPath();c.ellipse(308,580,290,330,0,Math.PI,0);c.fill();
+ motif(c);
+ // string of big bulbs under the awning, same in both pictures
+ c.strokeStyle="#00000088";c.lineWidth=3;c.beginPath();
+ for(let x=0;x<=W;x+=16){const y=232+26*Math.sin(x/W*Math.PI);x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke();
+ for(let i=0;i<11;i++){const x=28+i*56,y=232+26*Math.sin(x/W*Math.PI);
+   circ(c,x,y+14,17,th.jars[i%5]+"33");circ(c,x,y+14,10,th.jars[i%5]);outline(c,2.5)}
+ // five hero jars on one shelf
+ L.jarXs.forEach((x,i)=>jar(c,th,L,i,chg));
+ c.fillStyle="#8a5a2b";rr(c,L.jarXs[0]-62,L.jarTop+148,L.jarXs[4]-L.jarXs[0]+124,15,7);c.fill();outline(c,3.5);
+ // banana bunch: outlined crescents fanned from one stem, hung high on the right
+ c.lineCap="round";
+ const nB=chg(14)?3:5,bx=L.bananaX,by=L.ctrY-196;
+ for(let i=0;i<nB;i++){const cx=bx-52+i*26+(nB===3?26:0);
+   c.strokeStyle=INK;c.lineWidth=27;
+   c.beginPath();c.arc(cx,by,46,-.5,1.85);c.stroke();
+   c.strokeStyle="#ffd60a";c.lineWidth=19;
+   c.beginPath();c.arc(cx,by,46,-.5,1.85);c.stroke();
+   c.strokeStyle="#eab308";c.lineWidth=5;
+   c.beginPath();c.arc(cx,by,38,-.3,1.7);c.stroke()}
+ c.strokeStyle="#65a30d";c.lineWidth=13;
+ c.beginPath();c.moveTo(bx,by-44);c.lineTo(bx,by-64);c.stroke();
+ // vendor, big and centre-stage
+ const vx=L.vendorX,cy=L.ctrY;
+ c.strokeStyle=th.outfit;c.lineWidth=26;
+ c.beginPath();c.moveTo(vx+wave*48,cy-108);c.lineTo(vx+wave*82,cy-140);c.stroke();  // waving sleeve
+ c.beginPath();c.moveTo(vx-wave*48,cy-108);c.lineTo(vx-wave*78,cy-70);c.stroke();
+ c.strokeStyle="#f2c094";c.lineWidth=17;
+ c.beginPath();c.moveTo(vx+wave*82,cy-140);c.lineTo(vx+wave*102,cy-184);c.stroke(); // forearm
+ c.beginPath();c.moveTo(vx-wave*78,cy-70);c.lineTo(vx-wave*90,cy-44);c.stroke();
+ circ(c,vx+wave*105,cy-190,13,"#f2c094");outline(c,3);circ(c,vx-wave*92,cy-40,12,"#f2c094");outline(c,3);
+ c.fillStyle=th.outfit;rr(c,vx-64,cy-126,128,132,20);c.fill();outline(c,4);
+ c.fillStyle=chg(10)?"#06d6a0":th.apron;rr(c,vx-42,cy-106,84,88,12);c.fill();outline(c,3.5);
+ circ(c,vx,cy-172,46,"#f2c094");outline(c,4);
+ c.fillStyle=chg(9)?"#06d6a0":th.hat;
+ c.beginPath();c.arc(vx,cy-188,47,Math.PI,0);c.fill();outline(c,3.5);
+ rr(c,vx-60,cy-194,120,16,7);c.fill();outline(c,3.5);
+ circ(c,vx-17,cy-168,4.8,INK);circ(c,vx+17,cy-168,4.8,INK);
+ circ(c,vx-34,cy-152,8,"#fda4af88");circ(c,vx+34,cy-152,8,"#fda4af88");
+ c.strokeStyle=INK;c.lineWidth=4.5;c.beginPath();c.arc(vx,cy-158,15,.25,2.9);c.stroke();
+ // counter front (vendor stands behind it)
+ c.fillStyle=th.counter;c.fillRect(0,cy,W,H-cy);
+ c.fillStyle="#ffd60a";c.fillRect(0,cy,W,8);
+ c.fillStyle="#00000030";for(let x=52;x<W;x+=76)c.fillRect(x,cy+8,5,H-cy-8);
+ // watermelon crate on the counter
+ c.fillStyle="#7c4a21";rr(c,L.crateX-92,cy-66,184,66,9);c.fill();outline(c,4);
+ c.strokeStyle="#00000055";c.lineWidth=4;c.beginPath();
+ c.moveTo(L.crateX-92,cy-44);c.lineTo(L.crateX+92,cy-44);
+ c.moveTo(L.crateX-92,cy-22);c.lineTo(L.crateX+92,cy-22);c.stroke();
+ [-56,0,56].forEach((dx,i)=>{
+   if(i===2&&chg(11))return;                          // one melon slice gone
+   c.fillStyle="#15803d";c.beginPath();c.arc(L.crateX+dx,cy-66,40,Math.PI,0);c.fill();outline(c,4);
+   c.fillStyle="#ef476f";c.beginPath();c.arc(L.crateX+dx,cy-66,30,Math.PI,0);c.fill();
+   [[-14,-13],[0,-20],[14,-13]].forEach(([sx,sy])=>circ(c,L.crateX+dx+sx,cy-66+sy,3.6,INK))});
+ // oranges between crate and vendor
+ [[ox-27,cy-22],[ox+27,cy-22],[ox,cy-62]].forEach(([x,y],i)=>{
+   circ(c,x,y,24,i===2&&chg(12)?"#a855f7":"#ff8500");outline(c,3.5);
+   circ(c,x-8,y-9,6,"#ffffff77")});
+ // cat on the counter, right of the vendor
+ const cat=chg(13)?"#f8fafc":"#111827",hd=1;
+ c.strokeStyle=cat;c.lineWidth=14;c.beginPath();c.arc(catX-hd*44,cy-30,26,hd>0?2.4:-.3,hd>0?5.6:2.9,hd<0);c.stroke();
+ c.fillStyle=cat;c.beginPath();c.ellipse(catX,cy-26,46,24,0,0,7);c.fill();
+ c.strokeStyle="#94a3b8";c.lineWidth=3.5;c.stroke();
+ circ(c,catX+hd*40,cy-56,25,cat);
+ c.strokeStyle="#94a3b8";c.lineWidth=3.5;c.beginPath();c.arc(catX+hd*40,cy-56,25,0,7);c.stroke();
+ c.fillStyle=cat;c.beginPath();
+ c.moveTo(catX+hd*22,cy-72);c.lineTo(catX+hd*26,cy-96);c.lineTo(catX+hd*40,cy-78);
+ c.moveTo(catX+hd*44,cy-78);c.lineTo(catX+hd*58,cy-96);c.lineTo(catX+hd*60,cy-70);c.fill();outline(c,3);
+ circ(c,catX+hd*32,cy-57,4.2,chg(13)?INK:"#ffd60a");circ(c,catX+hd*49,cy-57,4.2,chg(13)?INK:"#ffd60a");
+ // counter-front heroes: price tag centre, stool left, basket right
+ const[tagX,stoolX,basketX]=L.slots;
+ c.fillStyle="#fff";rr(c,tagX-52,cy+40,104,64,12);c.fill();
+ c.strokeStyle="#e63946";c.lineWidth=5;c.stroke();
+ c.fillStyle="#e63946";c.font="900 36px Verdana";
+ c.fillText(chg(15)?"25K":"10K",tagX,cy+86);
+ c.fillStyle=chg(16)?"#2563eb":"#e63946";rr(c,stoolX-46,cy+38,92,20,8);c.fill();outline(c,3.5);
+ c.fillStyle=INK;c.fillRect(stoolX-36,cy+58,13,52);c.fillRect(stoolX+23,cy+58,13,52);
+ c.fillStyle=chg(17)?"#06d6a0":"#b45309";
+ c.beginPath();c.moveTo(basketX-55,cy+36);c.lineTo(basketX+55,cy+36);
+ c.lineTo(basketX+42,cy+112);c.lineTo(basketX-42,cy+112);c.closePath();
+ c.fill();outline(c,4);
+ c.strokeStyle="#00000055";c.lineWidth=4;
+ [58,82].forEach(dy=>{c.beginPath();c.moveTo(basketX-50,cy+dy);c.lineTo(basketX+50,cy+dy);c.stroke()});
+ [[-28,"#ef476f"],[0,"#ffd60a"],[28,"#06d6a0"]].forEach(([dx,col])=>{circ(c,basketX+dx,cy+34,17,col);outline(c,3)});
+ // clean markers: one ring, one check badge, on both panels
+ found.forEach(id=>{const[x,y,r]=diffPos(id);
+   c.strokeStyle="#fff";c.lineWidth=10;c.beginPath();c.arc(x,y,r-5,0,7);c.stroke();
+   c.strokeStyle="#06d6a0";c.lineWidth=6;c.beginPath();c.arc(x,y,r-5,0,7);c.stroke();
+   circ(c,x+r-16,y+r-16,16,"#06d6a0");outline(c,3);
+   c.fillStyle="#fff";c.font="900 20px Verdana";c.fillText("✓",x+r-16,y+r-9)});
+ if(hintAt>=0&&!found.has(hintAt)){const[x,y,r]=diffPos(hintAt);
+   c.strokeStyle="#ffd60a";c.lineWidth=6;c.setLineDash([13,9]);
+   c.beginPath();c.arc(x,y,r+5,0,7);c.stroke();c.setLineDash([])}
+ if(wrongAt){c.strokeStyle="#ef476f";c.lineWidth=8;const[x,y]=wrongAt;
+   c.beginPath();c.moveTo(x-19,y-19);c.lineTo(x+19,y+19);
+   c.moveTo(x+19,y-19);c.lineTo(x-19,y+19);c.stroke()}
+}
+function render(){drawScene($("a").getContext("2d"),false);drawScene($("b").getContext("2d"),true);
+ $("level").textContent=level+" · "+THEMES[level-1].name;
+ $("left").textContent=(12-found.size)+" LEFT";
+ $("streak").textContent="STREAK ×"+streak;
+ $("barFill").style.width=(found.size/12*100)+"%";
+ document.querySelectorAll("#levels button[data-lv]").forEach(b=>
+   b.classList.toggle("on",+b.dataset.lv===level));
+ $("found").textContent=found.size+"/12";
+ $("hintBtn").textContent="HINT ×"+hints+" (H)";$("score").textContent=score.toLocaleString();
+ $("time").textContent=String(Math.floor(seconds/60)).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0")}
+function startLevel(lv){level=lv;found=new Set();hints=3;streak=0;seconds=120;hintAt=-1;wrongAt=null;
+ const R=rng(999+lv*131),pool=[...LABELS.keys()];
+ for(let i=pool.length-1;i>0;i--){const j=Math.floor(R()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}
+ active=pool.slice(0,12).sort((x,y)=>x-y);
+ $("win").style.display="none";
+ $("msg").textContent="6 stalls · 72 shifts in all — recoloured, removed, swapped, reshaped or renumbered. Click either picture; wrong clicks cost 5 seconds.";
+ clearInterval(timer);timer=setInterval(()=>{if(seconds>0){seconds--;render()}},1000);render()}
+function clickAt(x,y){wrongAt=null;
+ const hit=active.find(id=>!found.has(id)&&Math.hypot(x-diffPos(id)[0],y-diffPos(id)[1])<diffPos(id)[2]+8);
+ if(hit!==undefined){found.add(hit);streak++;score+=100+streak*25+(seconds>60?50:0);hintAt=-1;
+   $("msg").textContent="Found the "+LABELS[hit]+"! "+(12-found.size)+" left · streak ×"+streak;
+   if(found.size===12){clearInterval(timer);score+=seconds*5;
+     $("winText").textContent="12/12 found · "+seconds+"s to spare · score "+score.toLocaleString();
+     $("win").style.display="grid"}}
+ else{streak=0;seconds=Math.max(0,seconds-5);wrongAt=[x,y];score=Math.max(0,score-30);
+   $("msg").textContent="Not there — 5 seconds gone. "+(12-found.size)+" still hiding!"}
+ render()}
+["a","b"].forEach(id=>$(id).addEventListener("click",e=>{const r=e.target.getBoundingClientRect();
+ clickAt((e.clientX-r.left)*W/r.width,(e.clientY-r.top)*H/r.height)}));
+function useHint(){if(hints<=0)return;const rest=active.filter(id=>!found.has(id));if(!rest.length)return;
+ hints--;hintAt=rest[0];$("msg").textContent="Hint: look inside the dashed ring…";render()}
+THEMES.forEach((th,i)=>{const b=document.createElement("button");
+ b.textContent=(i+1)+". "+th.name;b.dataset.lv=i+1;
+ b.onclick=()=>startLevel(i+1);$("levels").appendChild(b)});
+const hb=document.createElement("button");hb.id="hintBtn";hb.textContent="HINT ×3 (H)";
+hb.onclick=useHint;$("levels").appendChild(hb);
+$("nextBtn").onclick=()=>startLevel(level%6+1);
+addEventListener("keydown",e=>{if(e.key==="h"||e.key==="H")useHint();if(e.key==="r"||e.key==="R")startLevel(level);
+ if(e.key>="1"&&e.key<="6")startLevel(+e.key)});
+// shrink the fixed 1280x960 stage to fit smaller desktop windows
+function fit(){const s=Math.min(1,innerWidth/1280,innerHeight/960);
+ $("wrap").style.transform=s<1?"scale("+s+")":""}
+addEventListener("resize",fit);fit();
+// deterministic screenshot staging: ?shot=1..4 — one run through the market, stalls 1-3-5-6
+// in the same frame, found 4-7-9-12 with the clock and hints running down; the found rings
+// are spread one per zone so each shot stays readable at thumbnail size.
+const shot=new URLSearchParams(location.search).get("shot");
+startLevel(shot?[1,3,5,6][+shot-1]:1);
+if(shot){clearInterval(timer);
+ const stage=[{ids:[0,3,8,11],sec:84,hints:3},
+              {ids:[0,3,7,8,10,11,16],sec:63,hints:2,hint:13},
+              {ids:[1,3,5,7,8,9,11,13,15],sec:52,hints:1},
+              {ids:null,sec:41,hints:1}][+shot-1];
+ (stage.ids||active).forEach(id=>found.add(id));
+ const n=found.size;
+ streak=n;score=450+n*175;seconds=stage.sec;hints=stage.hints;
+ if(stage.hint!==undefined)hintAt=stage.hint;
+ if(shot==="4"){$("winText").textContent="12/12 found · 41s to spare · score "+score.toLocaleString();
+   $("win").style.display="grid"}
+ $("msg").textContent=n===12?"Stall cleared — 12/12 found!":
+   "6 stalls · 72 shifts in all — recoloured, removed, swapped, reshaped or renumbered. Click either picture; wrong clicks cost 5 seconds.";
+ render()}
+</script></body></html>
